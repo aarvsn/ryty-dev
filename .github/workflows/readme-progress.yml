@@ -1,0 +1,41 @@
+name: README progress
+
+on:
+  schedule:
+    # 05:23 UTC every day, after the Pages workflow refreshed the site
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: readme-progress
+  cancel-in-progress: false
+
+jobs:
+  readme:
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Measure the tree with tools/progress.py
+        run: python3 tools/progress.py "$RUNNER_TEMP/progress"
+      - name: Rewrite the README progress block
+        run: |
+          python3 tools/update_readme_progress.py \
+            --progress "$RUNNER_TEMP/progress/progress.json" \
+            --date "$(date -u +%F)"
+      - name: Commit and push the refreshed block
+        run: |
+          if git diff --quiet README.md; then
+            echo "The progress block is already current" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "Update the README progress block ($(date -u +%F)) [skip ci]"
+          git push
+          echo "Pushed the daily README progress update" >> "$GITHUB_STEP_SUMMARY"

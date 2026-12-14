@@ -1,0 +1,534 @@
+name: CI
+
+# CI for the Ryty 2.3.0 build (full AnyPS5-derived runtime). It builds and
+# tests the CLI, the system PRX libraries and the Qt6 GUI everywhere Ryty
+# runs, bundles the Qt6 runtime with the GUI so it runs standalone, runs the
+# complete test suite (1,800+ tests; the Linux legs install lavapipe and the
+# audio development files the ported AnyPS5 tests need), and publishes
+# artifacts plus GitHub releases for v* tags (the Release workflow attaches
+# the library packages to the same releases).
+#
+# Outputs per platform:
+#   Linux      : Ryty-<ver>-linux-x86_64.zip   (ryty CLI + Ryty-GUI AppImage
+#                                               with Qt6 libs/plugins embedded)
+#   Windows    : Ryty-<ver>-windows-x86_64.zip (ryty.exe, ryty-gui.exe +
+#                                               windeployqt-deployed Qt6
+#                                               DLLs/plugins)
+#   macOS x64  : Ryty-<ver>-macos-x86_64.zip   (ryty CLI + self-contained
+#                                               ad-hoc-signed ryty-gui.app from
+#                                               macdeployqt). The full runtime
+#                                               build is x86-64 by design: guest
+#                                               code runs through Rosetta 2 on
+#                                               Apple Silicon, so this zip also
+#                                               works on Apple Silicon Macs.
+#   macOS arm64: Ryty-<ver>-macos-arm64.zip    (native Apple Silicon CLI: the
+#                                               relinker build stays native, so
+#                                               ports can be produced on M-series
+#                                               Macs without Rosetta)
+#
+#   Since 2.3.0 macOS support is doubled: two legs (Apple Silicon and Intel)
+#   instead of one, one zip per architecture, the GUI shipping on macOS next
+#   to the CLI, and the full test suite running on the Intel leg while the
+#   relinker suite runs natively on the Apple Silicon leg.
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+    # ci-gate: documentation-only changes skip the build legs; the docs and
+    # conventions workflows still run their own checks on these paths.
+    paths-ignore:
+      - '**.md'
+      - 'docs/progress/**'
+      - 'docs/run-report-fixtures/**'
+      - 'LICENSE'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  QT_VERSION: '6.8.2'
+
+jobs:
+  # ---------------------------------------------------------------- Linux ---
+  linux:
+    name: Linux x86_64 (CLI + runtime + Qt6 GUI AppImage)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build zip ccache \
+            libgl1-mesa-dev \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-randr0 \
+            libxcb-xinerama0 libxcb-xkb1 \
+            libvulkan1 mesa-vulkan-drivers \
+            libpipewire-0.3-dev libpulse-dev libasound2-dev \
+            libxrandr-dev libwayland-dev libxkbcommon-dev \
+            libegl-dev libdecor-0-dev
+
+      - name: Install Qt ${{ env.QT_VERSION }} (linux_gcc_64)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: linux_gcc_64
+          cache: true
+
+      - name: Restore ccache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ccache
+          key: ccache-linux-x86_64-${{ github.sha }}
+          restore-keys: |
+            ccache-linux-x86_64-
+
+      - name: Determine version string
+        id: ver
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VER="${GITHUB_REF_NAME#v}"
+          else
+            VER="${GITHUB_SHA:0:7}"
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Configure (linux-release preset, ccache launchers)
+        run: |
+          ccache --zero-stats || true
+          cmake --preset linux-release \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR/lib/cmake" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        run: cmake --build build/linux-release --parallel
+
+      - name: Locate build directory and binaries
+        id: locate
+        run: |
+          BUILD_DIR="build/linux-release"
+          CLI_EXE="$(find "$BUILD_DIR" -type f -name ryty | head -n1)"
+          GUI_EXE="$(find "$BUILD_DIR" -type f -name ryty-gui | head -n1)"
+          echo "build_dir=$BUILD_DIR"        >> "$GITHUB_OUTPUT"
+          echo "cli_exe=$CLI_EXE"            >> "$GITHUB_OUTPUT"
+          echo "gui_exe=$GUI_EXE"            >> "$GITHUB_OUTPUT"
+          test -n "$CLI_EXE" && test -n "$GUI_EXE"
+
+      - name: Run tests (full ported suite, Vulkan via lavapipe)
+        env:
+          # The ported AnyPS5 test suite includes GPU execution tests; lavapipe
+          # (installed above) provides a software Vulkan driver for them.
+          ANYPS5_REQUIRE_VULKAN: 1
+        run: |
+          ctest --test-dir build/linux-release --output-on-failure \
+            --parallel 2 --timeout 300 --no-tests=error -E '^precise_wait$'
+
+      - name: Bundle GUI into AppImage (Qt6 runtime embedded)
+        run: |
+          set -euo pipefail
+          VER="${{ steps.ver.outputs.version }}"
+          CLI_EXE="${{ steps.locate.outputs.cli_exe }}"
+          GUI_EXE="${{ steps.locate.outputs.gui_exe }}"
+
+          mkdir -p ci-tools AppDir
+          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage \
+               -O ci-tools/linuxdeploy-x86_64.AppImage
+          wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage \
+               -O ci-tools/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x ci-tools/*.AppImage
+
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          export VERSION="$VER"
+          export PATH="$QT_ROOT_DIR/bin:$PATH"
+
+          # Phase 1: deploy binaries, Qt6 libs + plugins, desktop file, icon.
+          ./ci-tools/linuxdeploy-x86_64.AppImage \
+            --appimage-extract-and-run \
+            --appdir "$PWD/AppDir" \
+            -e "$CLI_EXE" \
+            -e "$GUI_EXE" \
+            -i ci/ryty.png \
+            -d ci/ryty-gui.desktop \
+            --plugin qt
+
+          # Phase 2: ship the offscreen platform plugin too so the AppImage
+          # can be smoke-tested (and used) on headless machines.
+          cp "$QT_ROOT_DIR/plugins/platforms/libqoffscreen.so" \
+             AppDir/usr/plugins/platforms/
+
+          # Phase 3: produce the AppImage (AppRun -> GUI via desktop Exec).
+          ./ci-tools/linuxdeploy-x86_64.AppImage \
+            --appimage-extract-and-run \
+            --appdir "$PWD/AppDir" \
+            -e "$GUI_EXE" \
+            --output appimage
+
+          mv Ryty_GUI-*.AppImage "Ryty-GUI-$VER-linux-x86_64.AppImage"
+
+      - name: Smoke test bundled GUI (headless, non-fatal)
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          QT_QPA_PLATFORM=offscreen \
+            "./Ryty-GUI-$VER-linux-x86_64.AppImage" --appimage-extract-and-run \
+            > /tmp/gui-smoke.log 2>&1 &
+          PID=$!
+          sleep 8
+          if kill -0 "$PID" 2>/dev/null; then
+            echo "GUI launched and stayed alive: OK"
+            kill "$PID" 2>/dev/null || true
+          else
+            echo "::warning::GUI exited early — inspect /tmp/gui-smoke.log"
+            cat /tmp/gui-smoke.log || true
+          fi
+
+      - name: Record ccache statistics
+        run: ccache --show-stats || true
+
+      - name: Assemble Linux zip (CLI + GUI AppImage)
+        run: |
+          set -euo pipefail
+          VER="${{ steps.ver.outputs.version }}"
+          STAGE="Ryty-$VER-linux-x86_64"
+          mkdir -p "$STAGE"
+          cp "${{ steps.locate.outputs.cli_exe }}" "$STAGE/ryty"
+          cp "Ryty-GUI-$VER-linux-x86_64.AppImage" "$STAGE/"
+          cp ci/README.txt "$STAGE/README.txt"
+          zip -r "Ryty-$VER-linux-x86_64.zip" "$STAGE"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Ryty-linux-x86_64
+          path: Ryty-*-linux-x86_64.zip
+          if-no-files-found: error
+
+      - name: Publish release (v* tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: Ryty-*-linux-x86_64.zip
+          generate_release_notes: true
+
+  # -------------------------------------------------------------- Windows ---
+  windows:
+    name: Windows x86_64 (CLI + runtime + Qt6 GUI)
+    runs-on: windows-2022
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Set up MSYS2 UCRT64 (toolchain + Qt6)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-qt6-tools
+
+      - name: Determine version string
+        id: ver
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VER="${GITHUB_REF_NAME#v}"
+          else
+            VER="${GITHUB_SHA:0:7}"
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Configure (windows-release preset)
+        run: cmake --preset windows-release
+
+      - name: Build
+        run: cmake --build build/windows-release --parallel
+
+      - name: Locate build directory and binaries
+        id: locate
+        run: |
+          BUILD_DIR="build/windows-release"
+          CLI_EXE="$(find "$BUILD_DIR" -type f -name ryty.exe | head -n1)"
+          GUI_EXE="$(find "$BUILD_DIR" -type f -name ryty-gui.exe | head -n1)"
+          echo "build_dir=$BUILD_DIR" >> "$GITHUB_OUTPUT"
+          echo "cli_exe=$CLI_EXE"     >> "$GITHUB_OUTPUT"
+          echo "gui_exe=$GUI_EXE"     >> "$GITHUB_OUTPUT"
+          test -n "$CLI_EXE" && test -n "$GUI_EXE"
+
+      - name: Run tests (full ported suite)
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          ctest --test-dir build/windows-release --output-on-failure \
+            --parallel 2 --timeout 300 --no-tests=error
+
+      - name: Deploy Qt6 runtime next to the GUI (windeployqt)
+        run: |
+          set -euo pipefail
+          CLI_EXE="${{ steps.locate.outputs.cli_exe }}"
+          GUI_EXE="${{ steps.locate.outputs.gui_exe }}"
+          STAGE="Ryty-windows-x86_64"
+          mkdir -p "$STAGE"
+          cp "$CLI_EXE" "$STAGE/ryty.exe"
+          cp "$GUI_EXE" "$STAGE/ryty-gui.exe"
+
+          WINDEPLOY="$(command -v windeployqt6 || command -v windeployqt)"
+          echo "Using $WINDEPLOY"
+          "$WINDEPLOY" --release --no-translations --dir "$STAGE" --compiler-runtime "$STAGE/ryty-gui.exe"
+
+          # Defensive: make sure all dependent MinGW and UCRT64 runtime DLLs are present
+          # even if windeployqt skipped them.
+          for iter in 1 2 3; do
+            for file in "$STAGE"/*.exe "$STAGE"/*.dll "$STAGE"/platforms/*.dll "$STAGE"/styles/*.dll "$STAGE"/imageformats/*.dll; do
+              if [ -f "$file" ]; then
+                (ldd "$file" 2>/dev/null | grep -i "/ucrt64/bin/" || true) | awk '{print $3}' | while read -r dllpath; do
+                  if [ -n "$dllpath" ] && [ -f "$dllpath" ] && [ ! -f "$STAGE/$(basename "$dllpath")" ]; then
+                    cp "$dllpath" "$STAGE/"
+                  fi
+                done
+              fi
+            done
+          done
+          ls -la "$STAGE"
+
+      - name: Zip package
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          Compress-Archive -Path 'Ryty-windows-x86_64' `
+            -DestinationPath "Ryty-$ver-windows-x86_64.zip" -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Ryty-windows-x86_64
+          path: Ryty-*-windows-x86_64.zip
+          if-no-files-found: error
+
+      - name: Publish release (v* tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: Ryty-*-windows-x86_64.zip
+          generate_release_notes: true
+
+  # ---------------------------------------------------------------- macOS ---
+  # 2.3.0: macOS support doubled - two legs instead of one.
+  #
+  # * Intel leg (macos-15-intel): the FULL runtime build (CLI, system
+  #   libraries, Metal bridge and ryty-gui.app), built and tested natively.
+  #   The full runtime is x86-64 by design - PS4/PS5 guest code is x86-64 and
+  #   runs through Rosetta 2 on Apple Silicon - so this zip is the one every
+  #   macOS user runs, on Intel and Apple Silicon Macs alike.
+  # * Apple Silicon leg (macos-15): the relinker build stays native, so this
+  #   leg builds and tests the native arm64 CLI (ANYPS5_RELINKER_ONLY) and
+  #   ships it as its own zip. It also guards the graceful no-submodules
+  #   degradation path: the checkout skips the submodules on purpose.
+  #
+  # Before 2.3.0 a single Apple Silicon leg shipped a CLI-only zip; now
+  # releases carry both Ryty-<ver>-macos-x86_64.zip (CLI + runtime + GUI)
+  # and Ryty-<ver>-macos-arm64.zip (native CLI).
+  macos-x86_64:
+    name: macOS x86_64 (CLI + runtime + Metal + Qt6 GUI)
+    runs-on: macos-15-intel
+    timeout-minutes: 150
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: brew install ninja
+
+      - name: Install Qt ${{ env.QT_VERSION }}
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          cache: true
+
+      - name: Determine version string
+        id: ver
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VER="${GITHUB_REF_NAME#v}"
+          else
+            VER="${GITHUB_SHA:0:7}"
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Configure (macos-release preset, full runtime)
+        run: cmake --preset macos-release
+
+      - name: Build (CLI, tests, runtime and ryty-gui.app)
+        run: cmake --build build/macos-release --parallel
+
+      - name: Run tests (full ported suite)
+        run: |
+          ctest --test-dir build/macos-release --output-on-failure \
+            --parallel 2 --timeout 300 --no-tests=error
+
+      - name: Verify the built CLI is x86_64
+        run: |
+          CLI_EXE="$(find build/macos-release -type f -name ryty -not -path '*tests*' | head -n1)"
+          test -n "$CLI_EXE"
+          ARCHS="$(lipo -archs "$CLI_EXE" 2>/dev/null || true)"
+          echo "ryty architectures: ${ARCHS:-unknown}"
+          echo "$ARCHS" | grep -q 'x86_64'
+
+      - name: Assemble macOS package (CLI + self-contained GUI)
+        run: |
+          set -euo pipefail
+          VER="${{ steps.ver.outputs.version }}"
+          STAGE="Ryty-$VER-macos-x86_64"
+          mkdir -p "$STAGE"
+          CLI_EXE="$(find build/macos-release -type f -name ryty -not -path '*tests*' | head -n1)"
+          cp "$CLI_EXE" "$STAGE/ryty"
+          # The GUI lands as a macdeployqt-bundle ryty-gui.app (ad-hoc signed,
+          # Qt6 frameworks embedded by the post-build step in app/gui).
+          GUI_APP="$(find build/macos-release -type d -name 'ryty-gui.app' | head -n1 || true)"
+          if [ -n "$GUI_APP" ]; then
+            cp -R "$GUI_APP" "$STAGE/"
+          else
+            echo "::warning::ryty-gui.app was not produced; shipping the CLI only"
+          fi
+          cp ci/README.txt "$STAGE/README.txt"
+          zip -r "Ryty-$VER-macos-x86_64.zip" "$STAGE"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Ryty-macos-x86_64
+          path: Ryty-*-macos-x86_64.zip
+          if-no-files-found: error
+
+      - name: Publish release (v* tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: Ryty-*-macos-x86_64.zip
+          generate_release_notes: true
+
+  macos-arm64:
+    name: macOS arm64 (native Apple Silicon CLI)
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Checkout (no submodules; the CLI-only build does not need them)
+        uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: brew install ninja
+
+      - name: Determine version string
+        id: ver
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VER="${GITHUB_REF_NAME#v}"
+          else
+            VER="${GITHUB_SHA:0:7}"
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Configure (native relinker-only build)
+        # The full runtime build is x86-64 (Rosetta 2 runs the guest code);
+        # the CLI-only build stays native, which is exactly what this leg
+        # wants: a native Apple Silicon relinker. The missing submodules
+        # would force ANYPS5_RELINKER_ONLY on their own (graceful
+        # degradation); setting it explicitly documents the intent.
+        run: |
+          cmake -S . -B build/macos-cli -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=ON \
+            -DANYPS5_RELINKER_ONLY=ON \
+            -DRTY_BUILD_GUI=OFF
+
+      - name: Build (native arm64 CLI + relinker tests)
+        run: cmake --build build/macos-cli --parallel
+
+      - name: Run tests (relinker suite)
+        run: |
+          ctest --test-dir build/macos-cli --output-on-failure \
+            --parallel 2 --timeout 300 --no-tests=error
+
+      - name: Verify the built CLI is arm64
+        run: |
+          CLI_EXE="$(find build/macos-cli -type f -name ryty -not -path '*tests*' | head -n1)"
+          test -n "$CLI_EXE"
+          ARCHS="$(lipo -archs "$CLI_EXE" 2>/dev/null || true)"
+          echo "ryty architectures: ${ARCHS:-unknown}"
+          echo "$ARCHS" | grep -q 'arm64'
+
+      - name: Assemble macOS package (native Apple Silicon CLI)
+        run: |
+          set -euo pipefail
+          VER="${{ steps.ver.outputs.version }}"
+          STAGE="Ryty-$VER-macos-arm64"
+          mkdir -p "$STAGE"
+          CLI_EXE="$(find build/macos-cli -type f -name ryty -not -path '*tests*' | head -n1)"
+          cp "$CLI_EXE" "$STAGE/ryty"
+          cp ci/README.txt "$STAGE/README.txt"
+          printf 'Native Apple Silicon CLI (relinker). The ported runtime is\nx86-64 and runs through Rosetta 2 on this Mac; use Ryty-%s-macos-x86_64.zip\nfor the full runtime with the GUI.\n' "$VER" > "$STAGE/README-macos-arm64.txt"
+          zip -r "Ryty-$VER-macos-arm64.zip" "$STAGE"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Ryty-macos-arm64
+          path: Ryty-*-macos-arm64.zip
+          if-no-files-found: error
+
+      - name: Publish release (v* tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: Ryty-*-macos-arm64.zip
+          generate_release_notes: true
+
+  # ------------------------------------------------- Linux CLI-only check ---
+  linux-cli:
+    name: Linux CLI-only (no Qt, graceful GUI skip)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build
+
+      - name: Configure (linux-release-cli preset, no Qt installed)
+        run: cmake --preset linux-release-cli
+
+      - name: Build
+        run: cmake --build build/linux-release-cli --parallel
+
+      - name: Run tests
+        run: |
+          ctest --test-dir build/linux-release-cli --output-on-failure \
+            --parallel 2 --timeout 300 --no-tests=error
