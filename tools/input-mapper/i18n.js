@@ -56,7 +56,7 @@ export const messages = {
         "faq2Question": "Why does a key not get captured?",
         "faq2Answer": "Browser or system shortcuts may intercept it. Choose it manually from the list. Escape cancels capture; bind Escape using the list.",
         "faq3Question": "Are my edits saved automatically?",
-        "faq3Answer": "Input edits stay in memory: copy or download before reloading. Only your language choice is saved in this browser. Unconfigured actions keep their defaults.",
+        "faq3Answer": "Input edits stay in memory: copy or download before reloading. Unconfigured actions keep their defaults.",
         "skip": "Skip to content",
         "mainNav": "Main navigation",
         "groups": "Control groups",
