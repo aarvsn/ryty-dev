@@ -26,7 +26,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           for attempt in 1 2 3 4 5; do
-            git fetch --no-tags origin "$HEAD_SHA" && exit 0
+            git fetch --no-tags --no-recurse-submodules origin "$HEAD_SHA" && exit 0
             echo "::warning::git fetch failed on attempt $attempt; retrying in $((attempt * 3)) s"
             sleep $((attempt * 3))
           done

@@ -322,7 +322,7 @@ jobs:
           refspecs=()
           for number in "${numbers[@]}"; do refspecs+=("+refs/pull/$number/head:refs/remotes/pull/$number"); done
           for attempt in $(seq 1 5); do
-            if git fetch --no-tags --unshallow origin "${refspecs[@]}"; then
+            if git fetch --no-tags --no-recurse-submodules --unshallow origin "${refspecs[@]}"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then
@@ -385,7 +385,7 @@ jobs:
           refspecs=()
           for number in "${numbers[@]}"; do refspecs+=("+refs/pull/$number/head:refs/remotes/pull/$number"); done
           for attempt in $(seq 1 5); do
-            if git fetch --no-tags --unshallow origin "${refspecs[@]}"; then
+            if git fetch --no-tags --no-recurse-submodules --unshallow origin "${refspecs[@]}"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then
@@ -444,7 +444,7 @@ jobs:
           refspecs=()
           for number in "${numbers[@]}"; do refspecs+=("+refs/pull/$number/head:refs/remotes/pull/$number"); done
           for attempt in $(seq 1 5); do
-            if git fetch --no-tags --unshallow origin "${refspecs[@]}"; then
+            if git fetch --no-tags --no-recurse-submodules --unshallow origin "${refspecs[@]}"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then
@@ -494,7 +494,7 @@ jobs:
           refspecs=()
           for number in "${numbers[@]}"; do refspecs+=("+refs/pull/$number/head:refs/remotes/pull/$number"); done
           for attempt in $(seq 1 5); do
-            if git fetch --no-tags --unshallow origin "${refspecs[@]}"; then
+            if git fetch --no-tags --no-recurse-submodules --unshallow origin "${refspecs[@]}"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then
@@ -594,7 +594,7 @@ jobs:
           fetch_options=()
           if [ "$(git rev-parse --is-shallow-repository)" = true ]; then fetch_options+=(--unshallow); fi
           for attempt in $(seq 1 5); do
-            if git fetch --no-tags "${fetch_options[@]}" origin "${refspecs[@]}"; then
+            if git fetch --no-tags --no-recurse-submodules "${fetch_options[@]}" origin "${refspecs[@]}"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then
@@ -767,7 +767,7 @@ jobs:
           refspecs=()
           for number in "${numbers[@]}"; do refspecs+=("+refs/pull/$number/head:refs/remotes/pull/$number"); done
           for attempt in $(seq 1 5); do
-            if git fetch --no-tags --unshallow origin "${refspecs[@]}"; then
+            if git fetch --no-tags --no-recurse-submodules --unshallow origin "${refspecs[@]}"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then
@@ -1012,7 +1012,7 @@ jobs:
           refspecs=()
           for number in "${numbers[@]}"; do refspecs+=("+refs/pull/$number/head:refs/remotes/pull/$number"); done
           for attempt in $(seq 1 5); do
-            if git fetch --no-tags --unshallow origin "${refspecs[@]}"; then
+            if git fetch --no-tags --no-recurse-submodules --unshallow origin "${refspecs[@]}"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then
@@ -1056,7 +1056,7 @@ jobs:
           refspecs=()
           for number in "${numbers[@]}"; do refspecs+=("+refs/pull/$number/head:refs/remotes/pull/$number"); done
           for attempt in $(seq 1 5); do
-            if git fetch --no-tags --unshallow origin "${refspecs[@]}"; then
+            if git fetch --no-tags --no-recurse-submodules --unshallow origin "${refspecs[@]}"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then
