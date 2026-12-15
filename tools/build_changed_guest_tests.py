@@ -190,6 +190,8 @@ def run_ctest(build_dir, indices, output_log):
 
 def relinker_only(build_dir):
     cache = Path(build_dir) / "CMakeCache.txt"
+    if not cache.is_file():
+        return False
     for line in cache.read_text(encoding="utf-8-sig").splitlines():
         name, _, value = line.partition("=")
         if name == "ANYPS5_RELINKER_ONLY:BOOL" and value.strip().upper() in ("ON", "1", "TRUE", "YES", "Y"):
