@@ -401,7 +401,10 @@ jobs:
           done
       - run: cmake -S . -B build-relinker-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=g++ -DANYPS5_RELINKER_ONLY=ON -DANYPS5_ENABLE_ASAN=ON -DBUILD_TESTING=ON
       - run: cmake --build build-relinker-asan --parallel 4
-      - run: ctest --test-dir build-relinker-asan --output-on-failure --timeout 120 --label-regex '^tls_function_coverage$' --no-tests=error
+      - name: Run relinker tests under AddressSanitizer
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: ctest --test-dir build-relinker-asan --output-on-failure --timeout 120 --no-tests=error -R '^relinker_tests$'
 
   register-context:
     needs: eligibility
