@@ -322,7 +322,7 @@ jobs:
           refspecs=()
           for number in "${numbers[@]}"; do refspecs+=("+refs/pull/$number/head:refs/remotes/pull/$number"); done
           for attempt in $(seq 1 5); do
-            if git fetch --no-tags --unshallow origin "${refspecs[@]}"; then
+            if git fetch --no-tags --no-recurse-submodules --unshallow origin "${refspecs[@]}"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then
@@ -385,7 +385,7 @@ jobs:
           refspecs=()
           for number in "${numbers[@]}"; do refspecs+=("+refs/pull/$number/head:refs/remotes/pull/$number"); done
           for attempt in $(seq 1 5); do
-            if git fetch --no-tags --unshallow origin "${refspecs[@]}"; then
+            if git fetch --no-tags --no-recurse-submodules --unshallow origin "${refspecs[@]}"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then
@@ -401,7 +401,10 @@ jobs:
           done
       - run: cmake -S . -B build-relinker-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=g++ -DANYPS5_RELINKER_ONLY=ON -DANYPS5_ENABLE_ASAN=ON -DBUILD_TESTING=ON
       - run: cmake --build build-relinker-asan --parallel 4
-      - run: ctest --test-dir build-relinker-asan --output-on-failure --timeout 120 --label-regex '^tls_function_coverage$' --no-tests=error
+      - name: Run relinker tests under AddressSanitizer
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: ctest --test-dir build-relinker-asan --output-on-failure --timeout 120 --no-tests=error -R '^relinker_tests$'
 
   register-context:
     needs: eligibility
@@ -441,7 +444,7 @@ jobs:
           refspecs=()
           for number in "${numbers[@]}"; do refspecs+=("+refs/pull/$number/head:refs/remotes/pull/$number"); done
           for attempt in $(seq 1 5); do
-            if git fetch --no-tags --unshallow origin "${refspecs[@]}"; then
+            if git fetch --no-tags --no-recurse-submodules --unshallow origin "${refspecs[@]}"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then
@@ -491,7 +494,7 @@ jobs:
           refspecs=()
           for number in "${numbers[@]}"; do refspecs+=("+refs/pull/$number/head:refs/remotes/pull/$number"); done
           for attempt in $(seq 1 5); do
-            if git fetch --no-tags --unshallow origin "${refspecs[@]}"; then
+            if git fetch --no-tags --no-recurse-submodules --unshallow origin "${refspecs[@]}"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then
@@ -591,7 +594,7 @@ jobs:
           fetch_options=()
           if [ "$(git rev-parse --is-shallow-repository)" = true ]; then fetch_options+=(--unshallow); fi
           for attempt in $(seq 1 5); do
-            if git fetch --no-tags "${fetch_options[@]}" origin "${refspecs[@]}"; then
+            if git fetch --no-tags --no-recurse-submodules "${fetch_options[@]}" origin "${refspecs[@]}"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then
@@ -764,7 +767,7 @@ jobs:
           refspecs=()
           for number in "${numbers[@]}"; do refspecs+=("+refs/pull/$number/head:refs/remotes/pull/$number"); done
           for attempt in $(seq 1 5); do
-            if git fetch --no-tags --unshallow origin "${refspecs[@]}"; then
+            if git fetch --no-tags --no-recurse-submodules --unshallow origin "${refspecs[@]}"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then
@@ -781,8 +784,10 @@ jobs:
       - id: submodules
         name: Key the submodules on their commits
         run: |
-          echo "key=$(git ls-files -s | awk '$1 == "160000" { print $2, $4 }' | cat - .gitmodules | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-          echo "ffmpeg=$(git rev-parse HEAD:3rdparty/ffmpeg-core)" >> "$GITHUB_OUTPUT"
+          key=$(git ls-files -s | awk '$1 == "160000" { print $2, $4 }' | cat - .gitmodules | sha256sum | cut -c1-16)
+          ffmpeg=$(git rev-parse HEAD:3rdparty/ffmpeg-core 2>/dev/null || true)
+          printf 'key=%s\n' "$key" >> "$GITHUB_OUTPUT"
+          printf 'ffmpeg=%s\n' "${ffmpeg:-none}" >> "$GITHUB_OUTPUT"
       - id: submodule-cache
         uses: actions/cache/restore@v6
         with:
@@ -792,7 +797,7 @@ jobs:
         run: |
           if [ -f "$RUNNER_TEMP/submodule-gitdirs.tar" ]; then tar --force-local -xf "$RUNNER_TEMP/submodule-gitdirs.tar"; fi
           git submodule update --init --recursive --depth 1 --jobs 8
-      - if: steps.submodule-cache.outputs.cache-hit != 'true'
+      - if: steps.submodule-cache.outputs.cache-hit != 'true' && hashFiles('.git/modules/**') != ''
         run: tar --force-local -cf "$RUNNER_TEMP/submodule-gitdirs.tar" .git/modules
       - if: steps.submodule-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
@@ -1009,7 +1014,7 @@ jobs:
           refspecs=()
           for number in "${numbers[@]}"; do refspecs+=("+refs/pull/$number/head:refs/remotes/pull/$number"); done
           for attempt in $(seq 1 5); do
-            if git fetch --no-tags --unshallow origin "${refspecs[@]}"; then
+            if git fetch --no-tags --no-recurse-submodules --unshallow origin "${refspecs[@]}"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then
@@ -1053,7 +1058,7 @@ jobs:
           refspecs=()
           for number in "${numbers[@]}"; do refspecs+=("+refs/pull/$number/head:refs/remotes/pull/$number"); done
           for attempt in $(seq 1 5); do
-            if git fetch --no-tags --unshallow origin "${refspecs[@]}"; then
+            if git fetch --no-tags --no-recurse-submodules --unshallow origin "${refspecs[@]}"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then

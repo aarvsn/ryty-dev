@@ -2,7 +2,7 @@ import {actions, actionsForInput, chordButtons, defaults, groups, inputFilename,
 import {exportableKeys} from './keys.js';
 import {captureKey} from './capture.js';
 import {controllerDestinations, parseIni, sdlControllerButtons, serialize, validate} from './validation.js';
-import {diagnostic, initialLocale, locales, translate} from './i18n.js';
+import {diagnostic, translate} from './i18n.js';
 import {createDropdown} from './dropdown.js';
 
 const byId = id => document.getElementById(id);
@@ -16,17 +16,12 @@ let replacementRequest = 0;
 let captureTarget;
 let captureButton;
 let selectedGroup = groups[0].name;
-let locale = initialLocale();
-let languageControl;
+const locale = 'en';
 const bindingControls = new WeakMap();
 let activeView = ['controls', 'configuration', 'help'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'controls';
 let currentStatus;
 let importReport;
 const dialog = byId('capture-dialog');
-try {
-    const savedLocale = localStorage.getItem('anyps5-controls-language');
-    locale = initialLocale(savedLocale);
-} catch {}
 const t = (key, values) => translate(locale, key, values);
 const groupLabel = name => t(`group${groups.findIndex(group => group.name === name)}`);
 
@@ -91,15 +86,10 @@ function renderImportReport() {
 
 function applyLocale() {
     document.documentElement.lang = locale;
-    document.documentElement.dir = locales.find(item => item.code === locale).direction;
+    document.documentElement.dir = 'ltr';
     for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
     for (const node of document.querySelectorAll('[data-i18n-label]')) node.setAttribute('aria-label', t(node.dataset.i18nLabel));
     for (const node of document.querySelectorAll('[data-i18n-placeholder]')) node.placeholder = t(node.dataset.i18nPlaceholder);
-    languageControl.label = t('language');
-    languageControl.direction = document.documentElement.dir;
-    languageControl.text = dropdownText();
-    languageControl.setValue(locale);
-    byId('settings').title = t('language');
     byId('categories').replaceChildren();
     renderCategories();
     renderHelp();
@@ -544,16 +534,6 @@ function restoreView() {
 }
 window.addEventListener('popstate', restoreView);
 window.addEventListener('hashchange', restoreView);
-languageControl = createDropdown({
-    label: t('language'), choices: locales.map(item => ({value: item.code, label: item.name, lang: item.code, direction: item.direction})),
-    value: locale, placeholder: t('language'), text: dropdownText(), trigger: byId('settings'), direction: locales.find(item => item.code === locale).direction
-});
-byId('language-control').append(languageControl.element);
-languageControl.select.addEventListener('change', event => {
-    locale = event.target.value;
-    try { localStorage.setItem('anyps5-controls-language', locale); } catch {}
-    applyLocale();
-});
 function updateClock() {
     const now = new Date();
     byId('clock').textContent = new Intl.DateTimeFormat(locale, {hour: '2-digit', minute: '2-digit'}).format(now);

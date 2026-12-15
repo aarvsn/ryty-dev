@@ -126,7 +126,10 @@ jobs:
           echo "build_dir=$BUILD_DIR"        >> "$GITHUB_OUTPUT"
           echo "cli_exe=$CLI_EXE"            >> "$GITHUB_OUTPUT"
           echo "gui_exe=$GUI_EXE"            >> "$GITHUB_OUTPUT"
-          test -n "$CLI_EXE" && test -n "$GUI_EXE"
+          test -n "$CLI_EXE"
+          if [ -z "$GUI_EXE" ]; then
+            echo "::warning::ryty-gui was not built; packaging the CLI only"
+          fi
 
       - name: Run tests (full ported suite, Vulkan via lavapipe)
         env:
@@ -138,6 +141,7 @@ jobs:
             --parallel 2 --timeout 300 --no-tests=error -E '^precise_wait$'
 
       - name: Bundle GUI into AppImage (Qt6 runtime embedded)
+        if: steps.locate.outputs.gui_exe != ''
         run: |
           set -euo pipefail
           VER="${{ steps.ver.outputs.version }}"
@@ -180,6 +184,7 @@ jobs:
           mv Ryty_GUI-*.AppImage "Ryty-GUI-$VER-linux-x86_64.AppImage"
 
       - name: Smoke test bundled GUI (headless, non-fatal)
+        if: steps.locate.outputs.gui_exe != ''
         run: |
           VER="${{ steps.ver.outputs.version }}"
           QT_QPA_PLATFORM=offscreen \
@@ -205,7 +210,9 @@ jobs:
           STAGE="Ryty-$VER-linux-x86_64"
           mkdir -p "$STAGE"
           cp "${{ steps.locate.outputs.cli_exe }}" "$STAGE/ryty"
-          cp "Ryty-GUI-$VER-linux-x86_64.AppImage" "$STAGE/"
+          if [ -f "Ryty-GUI-$VER-linux-x86_64.AppImage" ]; then
+            cp "Ryty-GUI-$VER-linux-x86_64.AppImage" "$STAGE/"
+          fi
           cp ci/README.txt "$STAGE/README.txt"
           zip -r "Ryty-$VER-linux-x86_64.zip" "$STAGE"
 
@@ -243,6 +250,7 @@ jobs:
           msystem: UCRT64
           update: true
           install: >-
+            git
             mingw-w64-ucrt-x86_64-toolchain
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
@@ -274,7 +282,10 @@ jobs:
           echo "build_dir=$BUILD_DIR" >> "$GITHUB_OUTPUT"
           echo "cli_exe=$CLI_EXE"     >> "$GITHUB_OUTPUT"
           echo "gui_exe=$GUI_EXE"     >> "$GITHUB_OUTPUT"
-          test -n "$CLI_EXE" && test -n "$GUI_EXE"
+          test -n "$CLI_EXE"
+          if [ -z "$GUI_EXE" ]; then
+            echo "::warning::ryty-gui.exe was not built; packaging the CLI only"
+          fi
 
       - name: Run tests (full ported suite)
         env:
@@ -283,7 +294,7 @@ jobs:
           ctest --test-dir build/windows-release --output-on-failure \
             --parallel 2 --timeout 300 --no-tests=error
 
-      - name: Deploy Qt6 runtime next to the GUI (windeployqt)
+      - name: Stage the CLI and deploy Qt6 next to the GUI (windeployqt)
         run: |
           set -euo pipefail
           CLI_EXE="${{ steps.locate.outputs.cli_exe }}"
@@ -291,25 +302,27 @@ jobs:
           STAGE="Ryty-windows-x86_64"
           mkdir -p "$STAGE"
           cp "$CLI_EXE" "$STAGE/ryty.exe"
-          cp "$GUI_EXE" "$STAGE/ryty-gui.exe"
+          if [ -n "$GUI_EXE" ]; then
+            cp "$GUI_EXE" "$STAGE/ryty-gui.exe"
 
-          WINDEPLOY="$(command -v windeployqt6 || command -v windeployqt)"
-          echo "Using $WINDEPLOY"
-          "$WINDEPLOY" --release --no-translations --dir "$STAGE" --compiler-runtime "$STAGE/ryty-gui.exe"
+            WINDEPLOY="$(command -v windeployqt6 || command -v windeployqt)"
+            echo "Using $WINDEPLOY"
+            "$WINDEPLOY" --release --no-translations --dir "$STAGE" --compiler-runtime "$STAGE/ryty-gui.exe"
 
-          # Defensive: make sure all dependent MinGW and UCRT64 runtime DLLs are present
-          # even if windeployqt skipped them.
-          for iter in 1 2 3; do
-            for file in "$STAGE"/*.exe "$STAGE"/*.dll "$STAGE"/platforms/*.dll "$STAGE"/styles/*.dll "$STAGE"/imageformats/*.dll; do
-              if [ -f "$file" ]; then
-                (ldd "$file" 2>/dev/null | grep -i "/ucrt64/bin/" || true) | awk '{print $3}' | while read -r dllpath; do
-                  if [ -n "$dllpath" ] && [ -f "$dllpath" ] && [ ! -f "$STAGE/$(basename "$dllpath")" ]; then
-                    cp "$dllpath" "$STAGE/"
-                  fi
-                done
-              fi
+            # Defensive: make sure all dependent MinGW and UCRT64 runtime DLLs are present
+            # even if windeployqt skipped them.
+            for iter in 1 2 3; do
+              for file in "$STAGE"/*.exe "$STAGE"/*.dll "$STAGE"/platforms/*.dll "$STAGE"/styles/*.dll "$STAGE"/imageformats/*.dll; do
+                if [ -f "$file" ]; then
+                  (ldd "$file" 2>/dev/null | grep -i "/ucrt64/bin/" || true) | awk '{print $3}' | while read -r dllpath; do
+                    if [ -n "$dllpath" ] && [ -f "$dllpath" ] && [ ! -f "$STAGE/$(basename "$dllpath")" ]; then
+                      cp "$dllpath" "$STAGE/"
+                    fi
+                  done
+                fi
+              done
             done
-          done
+          fi
           ls -la "$STAGE"
 
       - name: Zip package

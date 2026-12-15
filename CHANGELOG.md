@@ -35,13 +35,10 @@ log and the existing documentation.
   (`Ryty-<ver>-macos-arm64.zip`) - so macOS releases now carry one zip per
   architecture with the GUI beside the CLI; a dedicated macOS guide
   (`docs/user/MACOS.md`).
-* **Localized documentation**: all 14 community translations of the
-  README (Português (Brasil), Español, Català, Italiano, 简体中文, Русский,
-  Bahasa Indonesia, Polski, 日本語, العربية, Ελληνικά, Türkçe, עברית) are
-  ported for Ryty with a language switcher on the main README, and the
-  run-report documentation (`docs/user/run-report.md` and the matching
-  `USAGE.md` section) describes the ported runtime report
-  (`anyps5-report.json`, `--aps5-report=off`, `APS5_REPORT`).
+* **Run report documentation**: the run-report documentation
+  (`docs/user/run-report.md` and the matching `USAGE.md` section) describes
+  the ported runtime report (`anyps5-report.json`, `--aps5-report=off`,
+  `APS5_REPORT`).
 * **Progress infrastructure**: AnyPS5's progress toolchain (`tools/progress.py`
   and friends), the progress/Pages workflows, PR progress reports and the
   progress history charts, rebranded for Ryty. The README status badges and

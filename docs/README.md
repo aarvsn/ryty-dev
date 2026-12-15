@@ -7,8 +7,6 @@
   the report goes and how the privacy filter works.
   configuration for ported games.
 * [Compatibility](user/COMPATIBILITY.md) - tested games.
-* [Translations of the main README](user/README.pt-BR.md): 14 languages, linked from the
-  language switcher on top of the [main README](../README.md).
 * [RytyNet](user/RYTNET.md) - the experimental online-mode bridge.
 * [macOS notes](user/MACOS.md) - the two Mach-O writers, signing, universal
   binaries, the Metal bridge and the experimental iOS targets.
