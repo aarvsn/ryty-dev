@@ -785,7 +785,7 @@ jobs:
         name: Key the submodules on their commits
         run: |
           echo "key=$(git ls-files -s | awk '$1 == "160000" { print $2, $4 }' | cat - .gitmodules | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-          echo "ffmpeg=$(git rev-parse HEAD:3rdparty/ffmpeg-core)" >> "$GITHUB_OUTPUT"
+          echo "ffmpeg=$(git rev-parse HEAD:3rdparty/ffmpeg-core 2>/dev/null || echo none)" >> "$GITHUB_OUTPUT"
       - id: submodule-cache
         uses: actions/cache/restore@v6
         with:
@@ -795,7 +795,7 @@ jobs:
         run: |
           if [ -f "$RUNNER_TEMP/submodule-gitdirs.tar" ]; then tar --force-local -xf "$RUNNER_TEMP/submodule-gitdirs.tar"; fi
           git submodule update --init --recursive --depth 1 --jobs 8
-      - if: steps.submodule-cache.outputs.cache-hit != 'true'
+      - if: steps.submodule-cache.outputs.cache-hit != 'true' && hashFiles('.git/modules/**') != ''
         run: tar --force-local -cf "$RUNNER_TEMP/submodule-gitdirs.tar" .git/modules
       - if: steps.submodule-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6

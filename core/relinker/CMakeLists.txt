@@ -87,6 +87,10 @@ add_executable(ryty
         ${CMAKE_CURRENT_SOURCE_DIR}/relinker/src/output/CallRegistryWriter.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/relinker/src/pipeline/RelinkerPipeline.cpp
 )
+if(WIN32)
+    target_compile_definitions(ryty PRIVATE _WIN32_WINNT=0x0A00)
+endif()
+
 target_include_directories(ryty PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/../libs
         ${CMAKE_CURRENT_SOURCE_DIR}/cli/include
