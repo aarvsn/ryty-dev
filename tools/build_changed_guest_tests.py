@@ -188,7 +188,19 @@ def run_ctest(build_dir, indices, output_log):
                         *(["--output-log", str(output_log)] if output_log else [])], check=True)
 
 
+def relinker_only(build_dir):
+    cache = Path(build_dir) / "CMakeCache.txt"
+    for line in cache.read_text(encoding="utf-8-sig").splitlines():
+        name, _, value = line.partition("=")
+        if name == "ANYPS5_RELINKER_ONLY:BOOL" and value.strip().upper() in ("ON", "1", "TRUE", "YES", "Y"):
+            return True
+    return False
+
+
 def run(build_dir, selected, targets_by_name, output_log=None, script_tests=None):
+    if relinker_only(build_dir):
+        print("the core/libs libraries are not part of this build")
+        return
     subprocess.run(["cmake", "--build", str(build_dir), "--parallel", "3", "--target", "libs"], check=True)
     scripts = script_test_indices(build_dir, script_tests) if script_tests else []
     script_owners = script_test_owners(build_dir, targets_by_name, script_tests) if script_tests else []
