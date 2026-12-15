@@ -784,8 +784,10 @@ jobs:
       - id: submodules
         name: Key the submodules on their commits
         run: |
-          echo "key=$(git ls-files -s | awk '$1 == "160000" { print $2, $4 }' | cat - .gitmodules | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-          echo "ffmpeg=$(git rev-parse HEAD:3rdparty/ffmpeg-core 2>/dev/null || echo none)" >> "$GITHUB_OUTPUT"
+          key=$(git ls-files -s | awk '$1 == "160000" { print $2, $4 }' | cat - .gitmodules | sha256sum | cut -c1-16)
+          ffmpeg=$(git rev-parse HEAD:3rdparty/ffmpeg-core 2>/dev/null || true)
+          printf 'key=%s\n' "$key" >> "$GITHUB_OUTPUT"
+          printf 'ffmpeg=%s\n' "${ffmpeg:-none}" >> "$GITHUB_OUTPUT"
       - id: submodule-cache
         uses: actions/cache/restore@v6
         with:
