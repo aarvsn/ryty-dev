@@ -5,7 +5,7 @@ The daily README progress workflow (.github/workflows/readme-progress.yml)
 measures the tree with tools/progress.py, hands this script the resulting
 progress.json and commits the refreshed block. The block lives between the
 PROGRESS:START and PROGRESS:END markers; a run without markers seeds it
-after the "Progress history" line of README.md.
+after the "## Status" heading of README.md.
 
 Locally: python3 tools/update_readme_progress.py
 (without --progress the script runs tools/progress.py into a temporary
@@ -27,9 +27,7 @@ START_MARK = ("<!-- PROGRESS:START (this block is regenerated daily by "
               ".github/workflows/readme-progress.yml with "
               "tools/update_readme_progress.py; do not edit by hand) -->")
 END_MARK = "<!-- PROGRESS:END -->"
-HISTORY_ANCHOR = "[Progress history]"
-PROGRESS_SITE = "https://aarvsn.github.io/Ryty/progress.html"
-HISTORY_SITE = "https://aarvsn.github.io/Ryty/history.html"
+STATUS_ANCHOR = "## Status"
 BAR_WIDTH = 30
 TABLE_BAR_WIDTH = 10
 TOP_LIBRARIES = 15
@@ -82,13 +80,11 @@ def render(data, updated_on):
         gauge = f"`{bar(done, total, TABLE_BAR_WIDTH)} {100 * done / total:.2f}%`"
         lines.append(f"| [`{group['name']}`](core/libs/prx/{group['name']}) "
                      f"| {done} | {total} | {gauge} |")
-    lines += ["", f"[Full progress page]({PROGRESS_SITE}) - "
-                  f"[history]({HISTORY_SITE})"]
     return "\n".join(lines)
 
 
 def update_readme(text, block):
-    """Replace the marked block, or seed it after the history line.
+    """Replace the marked block, or seed it after the status heading.
 
     Returns the new text and whether anything moved.
     """
@@ -102,10 +98,10 @@ def update_readme(text, block):
             return text, False
         return text[:start] + block + text[end:], True
 
-    anchor = text.find(HISTORY_ANCHOR)
+    anchor = text.find(STATUS_ANCHOR)
     if anchor == -1:
         raise SystemExit("README has no PROGRESS markers and no "
-                         f"{HISTORY_ANCHOR!r} line to seed the block after")
+                         f"{STATUS_ANCHOR!r} heading to seed the block after")
     line_end = text.find("\n", anchor)
     if line_end == -1:
         line_end = len(text)

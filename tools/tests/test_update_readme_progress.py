@@ -34,8 +34,7 @@ def dataset(with_shader_source=True, with_gfx1013=True):
 
 def readme_with_anchor():
     return ("# Ryty\n\n"
-            "[Progress history](https://example.test/history.html) - "
-            "[static snapshot](docs/progress/progress.html)\n"
+            "## Status\n"
             "\n"
             "<sub>* System libraries footnote.</sub>\n")
 
@@ -88,13 +87,13 @@ class RenderTests(unittest.TestCase):
 
 
 class UpdateReadmeTests(unittest.TestCase):
-    def test_seeds_block_after_history_anchor(self):
+    def test_seeds_block_after_status_anchor(self):
         text = readme_with_anchor()
         block = f"{updater.START_MARK}\n### Live progress\n{updater.END_MARK}"
         updated, changed = updater.update_readme(text, block)
         self.assertTrue(changed)
         anchor_end = text.find("\n",
-                               text.find(updater.HISTORY_ANCHOR)) + 1
+                               text.find(updater.STATUS_ANCHOR)) + 1
         self.assertTrue(updated.startswith(text[:anchor_end]))
         self.assertIn(updater.START_MARK, updated)
         self.assertIn(updater.END_MARK, updated)

@@ -10,20 +10,18 @@ emulation, no separate runtime process: guest code runs as host code.
 
 Ryty is a fork of [AnyPS5](https://github.com/boykopovar/AnyPS5) - see
 [authors](AUTHORS.md) and [acknowledgments](#acknowledgments). The 2.3.0
-release brings the full AnyPS5 library set and progress infrastructure into
-Ryty: over 400 system PRX libraries, the AnyPS5 shader recompiler, the deep
-dyld-style Mach-O writer for macOS, and the live progress site.
+release brings the full AnyPS5 library set into Ryty: over 400 system PRX
+libraries, the AnyPS5 shader recompiler and the deep dyld-style Mach-O writer
+for macOS.
 
 ## Status
 
-[![libraries](https://aarvsn.github.io/Ryty/badge-libraries.svg)](https://aarvsn.github.io/Ryty/progress.html) [![RDNA2 reference shader forms decoded](https://aarvsn.github.io/Ryty/badge-shaders.svg)](https://aarvsn.github.io/Ryty/progress.html) [![gfx1013 reference shader forms decoded](https://aarvsn.github.io/Ryty/badge-shaders-gfx1013.svg)](https://aarvsn.github.io/Ryty/progress.html) [![implemented in 7 days](https://aarvsn.github.io/Ryty/badge-week.svg)](https://aarvsn.github.io/Ryty/history.html)
-
-[![progress map](https://aarvsn.github.io/Ryty/progress.svg)](https://aarvsn.github.io/Ryty/progress.html)
-
-[Progress history](https://aarvsn.github.io/Ryty/history.html) - [static snapshot of the current numbers](docs/progress/progress.html)
+The progress block below is the only progress display. It is plain text
+inside the README, refreshed every day by the [README progress
+workflow](.github/workflows/readme-progress.yml).
 
 <!-- PROGRESS:START (this block is regenerated daily by .github/workflows/readme-progress.yml with tools/update_readme_progress.py; do not edit by hand) -->
-### Live progress - updated 2026-11-25
+### Live progress - updated 2026-12-15
 
 ```text
 Libraries     ██████████████░░░░░░░░░░░░░░░░  18308/39615 (46.21%)
@@ -48,8 +46,6 @@ gfx1013 forms ██████████████████████
 | [`libSceNpCommon`](core/libs/prx/libSceNpCommon) | 385 | 489 | `████████░░ 78.73%` |
 | [`libwebrtc`](core/libs/prx/libwebrtc) | 289 | 412 | `███████░░░ 70.15%` |
 | [`libSceLibreSsl`](core/libs/prx/libSceLibreSsl) | 275 | 402 | `███████░░░ 68.41%` |
-
-[Full progress page](https://aarvsn.github.io/Ryty/progress.html) - [history](https://aarvsn.github.io/Ryty/history.html)
 <!-- PROGRESS:END -->
 
 <sub>* System libraries: percentage of the functions known to the project so far (declared in [core/libs/prx](core/libs/prx)), not of every PS5 system function. The total grows as more functions are declared.</sub>
@@ -114,8 +110,8 @@ ryty --target macos --min-os 12.0 in.bin game
 ## GUI
 
 `ryty-gui` wraps the CLI: pick input/output (or drag & drop them onto the
-window), choose the target system, set the porting options, watch the live
-progress and colored log, export the log, and optionally emit the JSON
+window), choose the target system, set the porting options, watch the colored
+log, export the log, and optionally emit the JSON
 report. A live scheme line previews the resolved porting plan (format,
 architecture, loader entry, signature, layout) for the current options, and
 the Apple deployment target (`--min-os`) and Linux ELF interpreter
@@ -137,18 +133,15 @@ Rosetta 2), while the Apple Silicon leg builds and tests the native arm64
 CLI (`Ryty-<ver>-macos-arm64.zip`). The [Release
 workflow](.github/workflows/release.yml) attaches the patched PRX library
 packages, relinker binaries, headers and documentation to the same
-releases; the [Pages workflow](.github/workflows/pages.yml) publishes the
-web studio and the live progress site; [progress
-reports](.github/workflows/progress-report.yml) are posted on pull requests
-that change library coverage; and the [README progress
-workflow](.github/workflows/readme-progress.yml) refreshes the live
-progress block below every day. Details: [docs/dev/CI.md](docs/dev/CI.md).
+releases. The [README progress
+workflow](.github/workflows/readme-progress.yml) refreshes the text progress
+block above every day. Details: [docs/dev/CI.md](docs/dev/CI.md).
 
 ## Documentation
 
 * [Documentation index](docs/README.md)
 * [Building](docs/user/BUILDING.md), [usage](docs/user/USAGE.md) and [macOS notes](docs/user/MACOS.md)
-* [Progress tracking](docs/dev/PROGRESS.md) - how the badges and the progress site are generated
+* [Progress tracking](docs/dev/PROGRESS.md) - how the README text bars are generated and refreshed
 * [Porting pipeline](docs/dev/PORTING_PIPELINE.md) and
   [instruction lowering](docs/dev/INSTRUCTION_LOWERING.md)
 * [Conventions](docs/dev/CONVENTIONS.md) and
