@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-WORKFLOWS = (".github/workflows/build.yml", ".github/workflows/release.yml")
+WORKFLOWS = (".github/workflows/release.yml",)
 DIGEST = "cb2fbad6162540cdf5e1facdce08d4dac359e8cf64f7f696a99274291763b815"
 DOWNLOAD = re.compile(r'^\s*curl .*winlibs_mingw/releases/download/.*\$WINLIBS_ZIP"\s*$')
 CHECK = '          echo "$WINLIBS_SHA256  $RUNNER_TEMP/winlibs.zip" | sha256sum -c -'

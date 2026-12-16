@@ -8,7 +8,6 @@
 #include <QLineEdit>
 #include <QMainWindow>
 #include <QProcess>
-#include <QProgressBar>
 #include <QPushButton>
 #include <QSettings>
 #include <QTimer>
@@ -22,11 +21,6 @@ namespace Ryty {
 // to the application.
 void ApplyApplicationTheme(bool dark);
 
-// ryty-gui 2.0.0: themeable (dark/light) launcher around the `ryty` CLI with
-// drag & drop, live progress, persisted options (QSettings ini), log export,
-// cancellation, a batch mode that ports every ELF image of a folder and the
-// Apple targets (macOS universal binaries, macOS/iOS/iOS-Simulator .app
-// bundles, built-in entitlements presets).
 class MainWindow : public QMainWindow {
     Q_OBJECT
 
@@ -66,7 +60,6 @@ private:
     void ApplyThemeDependentColors();
     void UpdateSchemePreview();
     void SetRunning(bool running);
-    void AdvanceProgress(const QString& line);
 
     QLineEdit* _inputPath = nullptr;
     QLineEdit* _outputPath = nullptr;
@@ -98,7 +91,6 @@ private:
     QTextEdit* _log = nullptr;
     QLabel* _status = nullptr;
     QLabel* _elapsed = nullptr;
-    QProgressBar* _progress = nullptr;
     QProcess _process;
     QSettings _settings;
     QTimer _elapsedTimer;

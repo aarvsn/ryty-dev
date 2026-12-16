@@ -36,11 +36,10 @@ on:
     branches: [main, master]
     tags: ['v*']
   pull_request:
-    # ci-gate: documentation-only changes skip the build legs; the docs and
-    # conventions workflows still run their own checks on these paths.
+    # ci-gate: documentation-only changes skip the build legs; the conventions
+    # and targeted tool workflows still run their own checks on these paths.
     paths-ignore:
       - '**.md'
-      - 'docs/progress/**'
       - 'docs/run-report-fixtures/**'
       - 'LICENSE'
   workflow_dispatch:

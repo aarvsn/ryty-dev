@@ -14,7 +14,7 @@ from select_tests import chunks
 
 BROAD_CHANGES = {
     "CMakeLists.txt",
-    ".github/workflows/build.yml",
+    ".github/workflows/CI.yml",
     "tools/build_mingw_host_only_tests.py",
     "tools/build_changed_guest_tests.py",
 }
@@ -27,7 +27,7 @@ HEADER_SUFFIXES = (".h", ".hpp", ".hh", ".inl")
 
 def reaches_libs(changed):
     return any(
-        path == "CMakeLists.txt" or path.startswith(("core/libs/", ".github/workflows/build.yml", "tools/") + host_only.BUILD_WIDE_PREFIXES)
+        path == "CMakeLists.txt" or path.startswith(("core/libs/", ".github/workflows/CI.yml", "tools/") + host_only.BUILD_WIDE_PREFIXES)
         for path in changed
     )
 

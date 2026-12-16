@@ -2,7 +2,7 @@ name: README progress
 
 on:
   schedule:
-    # 05:23 UTC every day, after the Pages workflow refreshed the site
+    # 05:23 UTC every day
     - cron: '23 5 * * *'
   workflow_dispatch:
 
@@ -21,11 +21,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Measure the tree with tools/progress.py
-        run: python3 tools/progress.py "$RUNNER_TEMP/progress"
+        run: python3 tools/progress.py --json > "$RUNNER_TEMP/progress.json"
       - name: Rewrite the README progress block
         run: |
           python3 tools/update_readme_progress.py \
-            --progress "$RUNNER_TEMP/progress/progress.json" \
+            --progress "$RUNNER_TEMP/progress.json" \
             --date "$(date -u +%F)"
       - name: Commit and push the refreshed block
         run: |

@@ -293,8 +293,8 @@ towards it.
   `--dark` / `--light` command line options override it for one launch.
 * **Drag & drop**: dropping an ELF file fills the input row (and suggests an
   output name); dropping a folder switches to batch mode automatically.
-* **Live progress**: a progress bar driven by real CLI milestones, an elapsed
-  time readout and a Cancel button that terminates the running port.
+* **Run status**: an elapsed time readout and a Cancel button that terminates
+  the running port.
 * **Batch mode checkbox**: the GUI passes `--batch` / `--batch-out` when
   enabled, so folder-wide porting works without the terminal.
 * **Target system**: Linux, Windows, macOS, iOS and the new iOS Simulator

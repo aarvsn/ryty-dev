@@ -220,20 +220,10 @@ QWidget* MainWindow::CreateOptionsGroup() {
     _schemeLabel->setWordWrap(true);
     _schemeLabel->setToolTip("The resolved porting scheme: what the ryty CLI will produce with the options above. It is printed by the CLI as 'Porting scheme:' and recorded in every JSON report.");
 
-    auto* progressLayout = new QHBoxLayout;
-    _progress = new QProgressBar;
-    _progress->setRange(0, 100);
-    _progress->setValue(0);
-    _progress->setTextVisible(false);
-    _progress->setToolTip("Live porting progress.");
-    _progress->setMaximumHeight(14);
-    progressLayout->addWidget(_progress, 1);
-    _elapsed = new QLabel("elapsed 0.0s");
-    _elapsed->setToolTip("Time since the porting run started.");
-    progressLayout->addWidget(_elapsed);
-
     auto* runRow = new QHBoxLayout;
     _status = new QLabel("Ready.");
+    _elapsed = new QLabel("elapsed 0.0s");
+    _elapsed->setToolTip("Time since the porting run started.");
     _runButton = new QPushButton("Run porting");
     _runButton->setMinimumWidth(160);
     _runButton->setToolTip("Start the ryty CLI with the options above.");
@@ -243,6 +233,7 @@ QWidget* MainWindow::CreateOptionsGroup() {
     _exportLogButton = new QPushButton("Export log...");
     _exportLogButton->setToolTip("Save the porting log to a text file.");
     runRow->addWidget(_status, 1);
+    runRow->addWidget(_elapsed);
     runRow->addWidget(_exportLogButton);
     runRow->addWidget(_cancelButton);
     runRow->addWidget(_runButton);
@@ -250,7 +241,6 @@ QWidget* MainWindow::CreateOptionsGroup() {
     auto* outer = new QVBoxLayout;
     outer->addLayout(optionsGrid);
     outer->addWidget(_schemeLabel);
-    outer->addLayout(progressLayout);
     outer->addLayout(runRow);
 
     _runButton->setDefault(true);
@@ -463,9 +453,9 @@ void MainWindow::ShowAbout() {
                 "Apple targets (macOS, iOS, iOS Simulator): universal arm64+x86_64 binaries, "
                 "entitlements presets, hardened runtime, configurable deployment targets, "
                 ".app/.ipa bundles, provisioning profiles and signature-aware verification.<br/><br/>"
-                "Also in 2.0.0: dark/light theme, drag &amp; drop, live progress, persisted options, "
+                "Also in 2.0.0: dark/light theme, drag &amp; drop, persisted options, "
                 "log export, batch mode, output verification and verbose diagnostics.<br/><br/>"
-                "Also in 2.3.0: the full AnyPS5 library set (over 400 system PRX libraries), the AnyPS5 shader recompiler, the dyld-style macOS writer and the live progress site joined Ryty; sceKeyboardGetKey2Char translates the 106-key (Japanese) "
+                "Also in 2.3.0: the full AnyPS5 library set (over 400 system PRX libraries), the AnyPS5 shader recompiler and the dyld-style macOS writer joined Ryty; sceKeyboardGetKey2Char translates the 106-key (Japanese) "
                 "keyboard arrangement instead of rejecting it.<br/><br/>"
                 "Release date: 2027-01-01.<br/><br/>"
                 "Ryty is a fork of AnyPS5, licensed under the GNU GPL v2.")
@@ -533,13 +523,11 @@ void MainWindow::SetRunning(bool running) {
     _cancelButton->setEnabled(running);
     if (running) {
         _status->setText("Porting...");
-        _progress->setValue(4);
         _runTimer.start();
         _elapsedTimer.start(100);
         _elapsed->setText("elapsed 0.0s");
     } else {
         _elapsedTimer.stop();
-        _progress->setValue(100);
     }
 }
 
@@ -548,22 +536,10 @@ void MainWindow::TickElapsed() {
         _elapsed->setText(QString("elapsed %1s").arg(_runTimer.elapsed() / 1000.0, 0, 'f', 1));
 }
 
-void MainWindow::AdvanceProgress(const QString& line) {
-    int value = _progress->value();
-    if (line.startsWith("Console:")) value = std::max(value, 20);
-    if (line.startsWith("Relinker backend mode:")) value = std::max(value, 45);
-    if (line.startsWith("NID total:")) value = std::max(value, 60);
-    if (line.startsWith("Verification:")) value = std::max(value, 80);
-    if (line.startsWith("Output file:")) value = std::max(value, 92);
-    if (line.startsWith("    OK:")) value = std::max(value, 95);
-    _progress->setValue(std::min(value, 99));
-}
-
 void MainWindow::ReadStandardOutput() {
     const QString text = QString::fromUtf8(_process.readAllStandardOutput());
     for (const QString& line : text.split('\n', Qt::SkipEmptyParts)) {
         AppendLog(line, LogColorFor(line));
-        AdvanceProgress(line);
     }
 }
 
@@ -578,7 +554,6 @@ void MainWindow::ProcessFinished(int exitCode, QProcess::ExitStatus exitStatus) 
     if (exitStatus == QProcess::CrashExit) {
         _status->setText("The porting process crashed.");
         AppendLog("Process crashed.", LogColorFor("FAIL:"));
-        _progress->setValue(0);
     } else if (exitCode == 0) {
         _status->setText(_batchMode->isChecked() ? "Batch finished." : "Done.");
         AppendLog(_batchMode->isChecked() ? "Batch finished successfully." : "Porting finished successfully.",

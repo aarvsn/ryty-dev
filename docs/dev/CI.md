@@ -1,9 +1,11 @@
 # CI
 
-Ryty runs two CI stacks side by side: `CI.yml`, the workflow that builds,
-tests and packages what users download, and the AnyPS5-derived repository
-workflows that validate the ported library tree, drive the progress site and
-package the library releases.
+`CI.yml` builds, tests and packages what users download. The other workflows
+are the release packager, the nightly sanitizer run, the convention and
+overlap checks, three focused tool test suites and the daily README progress
+update. The label, pull-request automation and Pages workflows were removed:
+they did not test the code, and the Pages deployment could not run without a
+repository setting.
 
 ## CI.yml (the build workflow)
 
@@ -39,30 +41,23 @@ architecture (`Ryty-<ver>-macos-arm64.zip` and
 CLI. Every push and pull request produces artifacts; `v*` tags additionally
 attach the platform zips to the GitHub release.
 
-## The AnyPS5-derived workflows
+## The other workflows
 
-These were ported with the library tree and keep their upstream file
-headers: `build.yml` (the full validation matrix - relinker builds on GCC
-and Clang across Linux and macOS, sanitizers, the full self-hosted Linux
-suite behind the `SELF_HOSTED_LINUX_RUNNERS` repository variable opt-in),
-`release.yml`, `sanitizers.yml`, `windows-msys2.yml` (daily MSYS2 toolchain
-canary), `conventions.yml`, the progress workflows
-(`progress-report.yml`, `progress-comment.yml`, `pages-progress.yml`),
-`pages.yml` (publishes the web studio and the live progress site), and the
-pull-request hygiene workflows (`pr-*`, labels, conflicts, intake).
-
-Deliberately **not** ported (the wasm web converter and its fixtures did not
-come over): `emscripten-libraries.yml`, `web-tests.yml` and
-`web-release-tools.yml`. The Pages workflow therefore assembles the web
-studio from `demo/web` directly instead of building the wasm converter.
-
-Ryty-specific on top of those: `readme-progress.yml` runs daily at 05:23
-UTC, measures `main` with `tools/progress.py` and rewrites the live
-progress block between the `PROGRESS:START`/`PROGRESS:END` markers in
-README.md (`tools/update_readme_progress.py`), committing the refreshed
-block as `github-actions[bot]` with `[skip ci]` so the README-only commit
-does not trigger the build workflows. The run commits nothing when the
-block is already current.
+* `release.yml` builds and tests the full runtime on Linux and Windows,
+  packages the patched PRX libraries, the relinker binaries, the headers and
+  the user documentation, and attaches them to the `v*` release.
+* `sanitizers.yml` runs the relinker suite nightly under ASAN and UBSAN.
+* `conventions.yml` runs `tools/check_conventions.py` on pull requests.
+* `pr-overlap.yml` runs `tools/pr_overlap.py` on pushes to `main` and nightly.
+* `bug-report-tools.yml`, `input-mapper.yml` and `run-report-schema.yml` test
+  their tools and schemas on the paths that change them.
+* `readme-progress.yml` runs daily at 05:23 UTC, measures `main` with
+  `tools/progress.py --json` and rewrites the text progress block between the
+  `PROGRESS:START`/`PROGRESS:END` markers in README.md
+  (`tools/update_readme_progress.py`), committing the refreshed block as
+  `github-actions[bot]` with `[skip ci]` so the README-only commit does not
+  trigger the build workflows. The run commits nothing when the block is
+  already current. This block is the only progress display.
 
 ## Release flow
 
