@@ -23,7 +23,7 @@ dyld-style Mach-O writer for macOS, and the live progress site.
 [Progress history](https://aarvsn.github.io/Ryty/history.html) - [static snapshot of the current numbers](docs/progress/progress.html)
 
 <!-- PROGRESS:START (this block is regenerated daily by .github/workflows/readme-progress.yml with tools/update_readme_progress.py; do not edit by hand) -->
-### Live progress - updated 2026-11-25
+### Live progress - updated 2026-12-16
 
 ```text
 Libraries     ██████████████░░░░░░░░░░░░░░░░  18308/39615 (46.21%)
