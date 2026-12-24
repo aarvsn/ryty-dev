@@ -256,6 +256,17 @@ jobs:
             mingw-w64-ucrt-x86_64-qt6-base
             mingw-w64-ucrt-x86_64-qt6-tools
 
+      # MSYS2's Python reports "/" as os.sep once MSYSTEM is set, while
+      # os.scandir() keeps joining entries with the native "\", and the MSYS2
+      # runtime puts MSYSTEM back into every child's environment. The tool
+      # tests compare Path objects and Windows spellings ("\\?\C:", UNC), so
+      # they run on a native CPython.
+      - name: Set up a native Windows Python for the tool tests
+        id: windows-python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
       - name: Determine version string
         id: ver
         run: |
@@ -267,7 +278,9 @@ jobs:
           echo "version=$VER" >> "$GITHUB_OUTPUT"
 
       - name: Configure (windows-release preset)
-        run: cmake --preset windows-release
+        run: |
+          cmake --preset windows-release \
+            "-DPython3_EXECUTABLE=$(cygpath -m '${{ steps.windows-python.outputs.python-path }}')"
 
       - name: Build
         run: cmake --build build/windows-release --parallel
