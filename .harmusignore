@@ -1,0 +1,7 @@
+# .harmusignore — paths excluded from Harmus search tools (glob, grep, ls).
+# Gitignore syntax. Applies in addition to .gitignore.
+node_modules/
+dist/
+build/
+target/
+.env
