@@ -33,7 +33,7 @@ jobs:
         name: Key the submodules on their commits
         run: |
           echo "key=$(git ls-files -s | awk '$1 == "160000" { print $2, $4 }' | cat - .gitmodules | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-          echo "ffmpeg=$(git rev-parse HEAD:3rdparty/ffmpeg-core)" >> "$GITHUB_OUTPUT"
+          echo "ffmpeg=$(git rev-parse --verify --quiet HEAD:3rdparty/ffmpeg-core || echo none)" >> "$GITHUB_OUTPUT"
       - id: submodule-cache
         uses: actions/cache/restore@v6
         with:
@@ -44,7 +44,8 @@ jobs:
           if [ -f "$RUNNER_TEMP/submodule-gitdirs.tar" ]; then tar -xf "$RUNNER_TEMP/submodule-gitdirs.tar"; fi
           git submodule update --init --recursive --depth 1 --jobs 8
       - if: steps.submodule-cache.outputs.cache-hit != 'true'
-        run: tar -cf "$RUNNER_TEMP/submodule-gitdirs.tar" .git/modules
+        run: |
+          if [ -d .git/modules ]; then tar -cf "$RUNNER_TEMP/submodule-gitdirs.tar" .git/modules; fi
       - if: steps.submodule-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         continue-on-error: true
